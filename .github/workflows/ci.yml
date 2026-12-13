@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: this workflow only needs to read the repository.
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # actions/checkout@v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # actions/setup-node@v4.1.0
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Smoke - bad example must fail
+        shell: bash
+        run: |
+          set +e
+          node dist/src/cli.js examples/bad.yml --format markdown --step-summary "$GITHUB_STEP_SUMMARY"
+          code=$?
+          set -e
+          echo "bad example exit code: $code"
+          test "$code" -eq 1
+
+      - name: Smoke - fixed example must pass
+        run: node dist/src/cli.js examples/fixed.yml --format markdown --step-summary "$GITHUB_STEP_SUMMARY"
+
+      # Dogfooding: the CI workflow of this project must itself pass the check.
+      - name: Self scan
+        run: node dist/src/cli.js .github/workflows/ci.yml --format markdown

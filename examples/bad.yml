@@ -1,0 +1,42 @@
+name: Problematic CI
+
+# 冒烟用的反例：包含未固定引用、浮动分支、过宽/缺失权限与 docker tag 引用。
+# 顶层 permissions 故意缺失。
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout by tag
+        uses: actions/checkout@v4
+
+      - name: Setup Node by tag
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Floating branch
+        uses: some-org/some-action@main
+
+      - name: Latest tag
+        uses: some-org/another-action@latest
+
+      - name: Abbreviated SHA
+        uses: actions/cache@1bd1e32
+
+      # 本地 action 与固定 digest 的 docker 引用不应被误报
+      - name: Local composite action
+        uses: ./.github/actions/example
+
+      - name: Docker image by tag
+        uses: docker://alpine:3.19
+
+      - name: Docker image by digest
+        uses: docker://alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+
+      - name: Done
+        run: echo done

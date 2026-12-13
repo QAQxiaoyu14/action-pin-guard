@@ -1,0 +1,41 @@
+name: 'action-pin-guard'
+description: 'Scan GitHub Actions workflows for unpinned actions, floating branch refs and overly broad permissions'
+author: 'action-pin-guard contributors'
+branding:
+  icon: 'shield'
+  color: 'green'
+
+inputs:
+  path:
+    description: 'Repository root, a .github/workflows directory, or a single workflow file'
+    required: false
+    default: '.'
+  fail-on:
+    description: 'Minimum severity that fails the step: error, warning or never'
+    required: false
+    default: 'error'
+  format:
+    description: 'Output format written to stdout: text, json or markdown'
+    required: false
+    default: 'markdown'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Install dependencies and build
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: npm ci --no-audit --no-fund && npm run build
+
+    - name: Scan workflows
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_FAIL_ON: ${{ inputs['fail-on'] }}
+        INPUT_FORMAT: ${{ inputs.format }}
+      run: |
+        args=("$INPUT_PATH" --format "$INPUT_FORMAT" --fail-on "$INPUT_FAIL_ON")
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          args+=(--step-summary "$GITHUB_STEP_SUMMARY")
+        fi
+        node "${{ github.action_path }}/dist/src/cli.js" "${args[@]}"

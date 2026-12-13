@@ -1,0 +1,37 @@
+name: Hardened CI
+
+# 冒烟用的正例：所有远程 action 固定到完整 commit SHA，权限最小化。
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # actions/checkout@v4.2.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@39370e3970a6d050c480ffad4ff0ed4d3fdee5af # actions/setup-node@v4.1.0
+        with:
+          node-version: '20'
+
+      - name: Cache npm
+        uses: actions/cache@1bd1e32a3bdc45362d1e726936510720a7c30a57 # actions/cache@v4.2.0
+        with:
+          path: ~/.npm
+          key: npm-${{ hashFiles('package-lock.json') }}
+
+      - name: Local composite action
+        uses: ./.github/actions/example
+
+      - name: Docker image by digest
+        uses: docker://alpine@sha256:6baf43584bcb78f2e5847d1de515f23499913ac9f12bdf834811a3145eb11ca1
+
+      - name: Build and test
+        run: npm ci && npm test
